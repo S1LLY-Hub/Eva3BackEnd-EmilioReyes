@@ -87,6 +87,10 @@ class RecetaRequerida(ErrorDeNegocio):
     """El medicamento exige receta y la venta no trae numero_receta."""
 
 
+class LimiteRecetaExcedido(ErrorDeNegocio):
+    """R3: maximo 2 unidades por linea de un medicamento que requiere receta (-> 422)."""
+
+
 # ---- Ventas (se agregan en la Semana 3) ----
 class VentaNoEncontrada(EntidadNoEncontrada):
     pass

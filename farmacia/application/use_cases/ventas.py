@@ -1,9 +1,11 @@
 """Casos de uso de Venta (entidad principal) con su detalle en UNA transaccion.
 
 Reglas de negocio:
-  R1  stock suficiente      -> StockInsuficiente
-  R2  no vender vencidos    -> MedicamentoVencido
-  R3  receta si la exige    -> RecetaRequerida
+  R1  stock suficiente                 -> StockInsuficiente
+  R2  no vender vencidos               -> MedicamentoVencido
+  R3  maximo 2 unidades por linea de un
+      medicamento que requiere receta  -> LimiteRecetaExcedido
+  Ademas: si el medicamento exige receta, la venta debe traer numero_receta -> RecetaRequerida
 Estados: pendiente -> pagada -> anulada (ver TRANSICIONES_VALIDAS).
 Solo dependen del dominio."""
 from dataclasses import dataclass
@@ -16,6 +18,7 @@ from farmacia.domain.exceptions import (
     CantidadInvalida,
     ClienteNoEncontrado,
     EstadoDesconocido,
+    LimiteRecetaExcedido,
     MedicamentoNoEncontrado,
     MedicamentoVencido,
     RecetaRequerida,
@@ -32,6 +35,9 @@ from farmacia.domain.repositories import (
     VentaRepositorio,
 )
 from farmacia.domain.unidad_de_trabajo import UnidadDeTrabajo
+
+# R3: tope de unidades por linea (ya sumadas las repetidas) para medicamentos con receta.
+MAX_UNIDADES_LINEA_CON_RECETA = 2
 
 
 @dataclass
@@ -85,8 +91,12 @@ class CrearVenta:
                 if med.stock < linea.cantidad:                          # R1
                     raise StockInsuficiente(
                         f"{med.codigo}: stock {med.stock}, se pidieron {linea.cantidad}.")
-                if med.requiere_receta and not numero_receta:           # R3
+                if med.requiere_receta and not numero_receta:
                     raise RecetaRequerida(f"{med.codigo} exige receta: falta numero_receta.")
+                if med.requiere_receta and linea.cantidad > MAX_UNIDADES_LINEA_CON_RECETA:  # R3
+                    raise LimiteRecetaExcedido(
+                        f"{med.codigo} exige receta: maximo {MAX_UNIDADES_LINEA_CON_RECETA} "
+                        f"unidades por linea, se pidieron {linea.cantidad}.")
                 a_vender.append((med, linea.cantidad))
 
             # 2) escribir: cabecera, detalle, descuento de stock y total

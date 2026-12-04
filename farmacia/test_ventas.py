@@ -1,6 +1,6 @@
 """Pruebas de Venta: reglas R1, R2, R3, transiciones de estado y detalle.
 Sin Django ni Oracle: usan los repositorios en memoria de farmacia/tests.py.
-Ejecutar:  python -m unittest farmacia.tests_ventas -v"""
+Ejecutar:  python -m unittest farmacia.test_ventas -v"""
 import unittest
 from datetime import date
 from decimal import Decimal
@@ -13,8 +13,8 @@ from farmacia.application.use_cases.ventas import (
 )
 from farmacia.domain.entities import EstadoVenta
 from farmacia.domain.exceptions import (
-    CantidadInvalida, EstadoDesconocido, MedicamentoVencido, RecetaRequerida,
-    StockInsuficiente, TransicionInvalida, VentaNoEliminable, VentaSinDetalles,
+    CantidadInvalida, EstadoDesconocido, LimiteRecetaExcedido, MedicamentoVencido,
+    RecetaRequerida, StockInsuficiente, TransicionInvalida, VentaNoEliminable, VentaSinDetalles,
 )
 from farmacia.domain.unidad_de_trabajo import UnidadDeTrabajo
 from farmacia.tests import ClientesFake, DetallesFake, LabsFake, MedsFake, VentasFake
@@ -68,10 +68,26 @@ class ReglasTest(VentaBase):
             self.vender(self.vencido, 1)
         self.assertEqual(self.meds.obtener(self.vencido.id_medicamento).stock, 10)
 
-    def test_R3_receta_requerida(self):
+    def test_receta_requerida(self):
         with self.assertRaises(RecetaRequerida):
             self.vender(self.receta, 1)
         self.vender(self.receta, 1, receta="REC-9")  # con receta si pasa
+
+    def test_R3_maximo_2_unidades_por_linea_con_receta(self):
+        with self.assertRaises(LimiteRecetaExcedido):
+            self.vender(self.receta, 3, receta="REC-9")
+        self.assertEqual(self.ventas.listar(), [])                                 # no quedo venta
+        self.assertEqual(self.meds.obtener(self.receta.id_medicamento).stock, 10)  # ni descuento
+        self.vender(self.receta, 2, receta="REC-9")                                # 2 si pasa
+
+    def test_R3_cuenta_lineas_repetidas_del_mismo_medicamento(self):
+        with self.assertRaises(LimiteRecetaExcedido):
+            self.crear.ejecutar(self.cliente.id_cliente, [
+                LineaVenta(self.receta.id_medicamento, 1),
+                LineaVenta(self.receta.id_medicamento, 2)], "REC-9")               # 1 + 2 = 3
+
+    def test_R3_no_aplica_a_medicamentos_sin_receta(self):
+        self.vender(self.libre, 5)  # sin receta puede llevar mas de 2
 
     def test_una_linea_mala_no_deja_venta_parcial(self):
         with self.assertRaises(MedicamentoVencido):

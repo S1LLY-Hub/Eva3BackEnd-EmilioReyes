@@ -4,7 +4,8 @@ from rest_framework.views import exception_handler
 
 from farmacia.domain.exceptions import (
     DatoInvalido, EliminacionProtegida, EntidadDuplicada, EntidadNoEncontrada, ErrorDeNegocio,
-    MedicamentoVencido, RecetaRequerida, StockInsuficiente, TransicionInvalida,
+    LimiteRecetaExcedido, MedicamentoVencido, RecetaRequerida, StockInsuficiente,
+    TransicionInvalida,
 )
 
 
@@ -13,7 +14,8 @@ def _estado_http(exc: ErrorDeNegocio) -> int:
         return 404
     if isinstance(exc, (EntidadDuplicada, EliminacionProtegida, TransicionInvalida)):
         return 409
-    if isinstance(exc, (MedicamentoVencido, StockInsuficiente, RecetaRequerida)):
+    if isinstance(exc, (MedicamentoVencido, StockInsuficiente, RecetaRequerida,
+                            LimiteRecetaExcedido)):
         return 422  # reglas de negocio R1, R2, R3
     if isinstance(exc, DatoInvalido):
         return 400
