@@ -1,9 +1,12 @@
 from datetime import date
 
 from django.contrib import admin
+from django.utils.html import format_html_join
+from django.utils.safestring import mark_safe
 
 from farmacia.infrastructure.models import (
     ClienteModel,
+    DetalleVentaModel,
     LaboratorioModel,
     MedicamentoModel,
     VentaModel,
@@ -51,6 +54,20 @@ class VentaAdmin(admin.ModelAdmin):
     search_fields = ("id_venta", "cliente__nombre", "cliente__rut", "numero_receta")
     list_filter = ("estado", "fecha")
     ordering = ("-id_venta",)
+    readonly_fields = ("detalle",)
+
+    @admin.display(description="Detalle (medicamentos vendidos)")
+    def detalle(self, obj):
+        """DetalleVenta tiene PK compuesta (id_venta, id_medicamento) y el admin de Django 5.2
+        no admite registrar modelos asi; por eso su detalle se muestra aqui, dentro de la venta."""
+        lineas = DetalleVentaModel.objects.filter(venta_id=obj.pk).select_related("medicamento")
+        if not lineas:
+            return "-"
+        return format_html_join(
+            mark_safe("<br>"), "{} · {} — {} x ${} = ${}",
+            ((d.medicamento.codigo, d.medicamento.nombre, d.cantidad, d.precio_unitario,
+              d.cantidad * d.precio_unitario) for d in lineas),
+        )
 
     def has_add_permission(self, request):
         return False
@@ -60,5 +77,3 @@ class VentaAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-
