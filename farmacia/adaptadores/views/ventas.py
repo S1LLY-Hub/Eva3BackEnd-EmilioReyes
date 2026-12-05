@@ -1,5 +1,6 @@
 """Ventas: la entidad principal, con su detalle en una transaccion."""
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -9,6 +10,7 @@ from farmacia.adaptadores.serializers import (
     DetalleVentaSalidaSerializer, EstadoSerializer, VentaEntradaSerializer, VentaSalidaSerializer,
 )
 from farmacia.application.use_cases.ventas import LineaVenta
+from farmacia.domain.entities import EstadoVenta
 from farmacia.infrastructure.models import VentaModel
 
 
@@ -55,5 +57,11 @@ class VentaCambiarEstado(APIView):
     def post(self, request, pk):
         s = EstadoSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        resultado = co.cambiar_estado_venta().ejecutar(pk, s.validated_data["estado"])
+        nuevo = s.validated_data["estado"]
+        # pagada -> anulada: solo quien puede borrar ventas (Administrador). Vendedor = 403.
+        if nuevo == EstadoVenta.ANULADA.value:
+            actual = co.obtener_venta().ejecutar(pk).venta.estado
+            if actual is EstadoVenta.PAGADA and not request.user.has_perm("farmacia.delete_venta"):
+                raise PermissionDenied("Solo el Administrador puede anular una venta pagada.")
+        resultado = co.cambiar_estado_venta().ejecutar(pk, nuevo)
         return Response(_venta_con_detalle(resultado))

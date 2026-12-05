@@ -194,3 +194,14 @@ AUTH_COOKIE = {
     "SAMESITE": "Lax", # no se envia desde otros sitios
     "SECURE": not DEBUG, # en produccion solo por HTTPS
 }
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "farmacia_project.autenticacion.CookieTokenAuthentication",
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "EXCEPTION_HANDLER": "farmacia.adaptadores.errores.manejador_errores",
+}
