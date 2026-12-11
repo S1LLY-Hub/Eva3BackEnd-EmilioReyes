@@ -58,7 +58,12 @@ class ReglasTest(VentaBase):
         self.assertEqual(len(r.detalles), 2)
         self.assertEqual(self.meds.obtener(self.libre.id_medicamento).stock, 8)
 
-    def test_R1_stock_insuficiente(self):
+    def test_R1_receta_obligatoria(self):
+        with self.assertRaises(RecetaRequerida):
+            self.vender(self.receta, 1)
+        self.assertEqual(self.ventas.listar(), [])
+
+    def test_R2_stock_insuficiente(self):
         with self.assertRaises(StockInsuficiente):
             self.vender(self.libre, 11)
         self.assertEqual(self.ventas.listar(), [])  # no quedo nada a medias

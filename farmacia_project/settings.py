@@ -26,10 +26,10 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-yx+19vhbyk$2+^-85k*uj%%*nvyv2$$vdqrw%&e!wc!vksguqd'
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "clave-desarrollo-cambiar-en-.env")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = []
 
@@ -98,7 +98,7 @@ DATABASES = {
     'ENGINE': 'django.db.backends.oracle',
     # Oracle se identifica por "servidor:puerto/servicio" (Easy Connect).
     # HOST y PORT van vacios porque ya estan dentro de NAME.
-    'NAME': f"{os.environ['DB_HOST']}:{os.getenv('DB_PORT','1521')}/{os.environ['DB_SERVICE']}",
+    'NAME': f"tcps://{os.environ['DB_HOST']}:{os.getenv('DB_PORT','2484')}/{os.environ['DB_SERVICE']}",
     'USER': os.environ["DB_USER"],
     'PASSWORD': os.environ["DB_PASSWORD"],
     'HOST': '',
@@ -159,23 +159,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Django REST Framework — autenticacion por token en TODA la API
 # (primero desde la cookie HttpOnly; si no hay cookie, desde el header)
 # ------------------------------------------------------------------
-REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "farmacia_project.autenticacion.CookieTokenAuthentication",
-        "rest_framework.authentication.TokenAuthentication",
-    ],
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
-    ],
-}
-
 # ------------------------------------------------------------------
 # CORS — orígenes de desarrollo típicos de React / Angular / Astro
 # ------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000", # React (Create React App / Next.js)
-    "http://localhost:5173", # Astro / Vite (React, Vue, Svelte)
-    "http://localhost:4200", # Angular CLI
+    origin.strip() for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    if origin.strip()
 ]
 # Permite que el navegador envie/reciba cookies en peticiones CORS
 # (el frontend debe usar fetch con credentials: 'include')
@@ -205,3 +194,6 @@ REST_FRAMEWORK = {
     ],
     "EXCEPTION_HANDLER": "farmacia.adaptadores.errores.manejador_errores",
 }
+
+# Las rutas API devuelven errores CSRF como JSON; admin conserva la respuesta Django.
+CSRF_FAILURE_VIEW = "farmacia_project.csrf.csrf_failure"

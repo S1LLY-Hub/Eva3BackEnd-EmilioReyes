@@ -48,8 +48,13 @@ class LoginView(APIView):
         user = authenticate(request, username=s.validated_data["username"],
                             password=s.validated_data["password"])
         if user is None:
-            return Response({"detalle": "Credenciales invalidas."},
-                            status=status.HTTP_401_UNAUTHORIZED)
+            # Este endpoint no autentica previamente; respondemos 401 explícito
+            # con el mismo formato del manejador global (DRF podría degradarlo a 403
+            # al no existir un encabezado WWW-Authenticate en esta vista AllowAny).
+            return Response(
+                {"error": "NoAutorizado", "detalle": "Credenciales inválidas."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         Token.objects.filter(user=user).delete()   # un token nuevo por cada login
         token = Token.objects.create(user=user)
         resp = Response(_datos_usuario(user))      # el token NO viaja en el cuerpo

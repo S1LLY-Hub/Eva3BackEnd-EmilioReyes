@@ -80,15 +80,15 @@ class MedicamentoVencido(ErrorDeNegocio):
 
 
 class StockInsuficiente(ErrorDeNegocio):
-    """La cantidad pedida supera el stock disponible."""
+    """R2: la cantidad pedida supera el stock disponible."""
 
 
 class RecetaRequerida(ErrorDeNegocio):
-    """El medicamento exige receta y la venta no trae numero_receta."""
+    """R1: el medicamento exige receta y la venta no trae numero_receta."""
 
 
 class LimiteRecetaExcedido(ErrorDeNegocio):
-    """R3: maximo 2 unidades por linea de un medicamento que requiere receta (-> 422)."""
+    """R3: maximo 2 unidades por linea de un medicamento con receta (HTTP 409)."""
 
 
 # ---- Ventas (se agregan en la Semana 3) ----

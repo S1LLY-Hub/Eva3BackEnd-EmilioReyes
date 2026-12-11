@@ -10,6 +10,8 @@ from .base import DetalleBase, ListaCrearBase
 
 # ---------------- laboratorios ----------------
 class LaboratoriosLista(ListaCrearBase):
+    campos_busqueda = ("nombre", "pais")
+    filtros = {"pais": "pais"}
     serializer_class = LaboratorioSerializer
     modelo_permiso = LaboratorioModel._meta.model_name
 
@@ -36,6 +38,7 @@ class LaboratorioDetalle(DetalleBase):
 
 # ---------------- clientes ----------------
 class ClientesLista(ListaCrearBase):
+    campos_busqueda = ("rut", "nombre", "email", "telefono")
     serializer_class = ClienteSerializer
     modelo_permiso = ClienteModel._meta.model_name
 
@@ -63,6 +66,8 @@ class ClienteDetalle(DetalleBase):
 
 # ---------------- medicamentos ----------------
 class MedicamentosLista(ListaCrearBase):
+    campos_busqueda = ("codigo", "nombre", "descripcion")
+    filtros = {"requiere_receta": "requiere_receta", "id_laboratorio": "id_laboratorio"}
     serializer_class = MedicamentoSerializer
     modelo_permiso = MedicamentoModel._meta.model_name
 

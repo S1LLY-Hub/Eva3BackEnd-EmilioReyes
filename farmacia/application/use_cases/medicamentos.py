@@ -1,5 +1,5 @@
 """Casos de uso CRUD de Medicamento. Solo dependen del dominio."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -108,3 +108,30 @@ class EliminarMedicamento:
                 "No se puede eliminar: el medicamento figura en el detalle de ventas."
             )
         self._medicamentos.eliminar(id_medicamento)
+
+
+class ReporteMedicamentosPorVencer:
+    """Lista medicamentos cuya fecha de vencimiento cae dentro de los próximos N días."""
+    def __init__(self, medicamentos: MedicamentoRepositorio):
+        self._medicamentos = medicamentos
+
+    def ejecutar(self, dias: int = 30, hoy: Optional[date] = None) -> dict:
+        if isinstance(dias, bool) or not isinstance(dias, int) or dias < 0 or dias > 3650:
+            from farmacia.domain.exceptions import DatoInvalido
+            raise DatoInvalido("El parámetro dias debe ser un entero entre 0 y 3650.")
+        hoy = hoy or date.today()
+        limite = hoy + timedelta(days=dias)
+        items = []
+        for med in self._medicamentos.listar():
+            if hoy <= med.fecha_vencimiento <= limite:
+                items.append({
+                    "id_medicamento": med.id_medicamento,
+                    "codigo": med.codigo,
+                    "nombre": med.nombre,
+                    "fecha_vencimiento": med.fecha_vencimiento,
+                    "dias_para_vencer": (med.fecha_vencimiento - hoy).days,
+                    "stock": med.stock,
+                })
+        items.sort(key=lambda x: (x["fecha_vencimiento"], x["nombre"]))
+        return {"dias": dias, "total": len(items),
+                "stock_total": sum(x["stock"] for x in items), "medicamentos": items}

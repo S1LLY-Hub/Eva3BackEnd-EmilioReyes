@@ -1,11 +1,9 @@
 """Casos de uso de Venta (entidad principal) con su detalle en UNA transaccion.
 
-Reglas de negocio:
-  R1  stock suficiente                 -> StockInsuficiente
-  R2  no vender vencidos               -> MedicamentoVencido
-  R3  maximo 2 unidades por linea de un
-      medicamento que requiere receta  -> LimiteRecetaExcedido
-  Ademas: si el medicamento exige receta, la venta debe traer numero_receta -> RecetaRequerida
+Reglas de negocio del enunciado G07:
+  R1  medicamento con receta exige numero_receta -> RecetaRequerida
+  R2  no vender medicamentos vencidos ni sin stock -> MedicamentoVencido / StockInsuficiente
+  R3  maximo 2 unidades por linea para medicamentos con receta -> LimiteRecetaExcedido
 Estados: pendiente -> pagada -> anulada (ver TRANSICIONES_VALIDAS).
 Solo dependen del dominio."""
 from dataclasses import dataclass
@@ -86,13 +84,13 @@ class CrearVenta:
                 med = self._medicamentos.obtener(linea.id_medicamento)
                 if med is None:
                     raise MedicamentoNoEncontrado(f"No existe el medicamento {linea.id_medicamento}.")
+                if med.requiere_receta and not numero_receta:           # R1
+                    raise RecetaRequerida(f"{med.codigo} exige receta: falta numero_receta.")
                 if med.esta_vencido(self._hoy()):                       # R2
                     raise MedicamentoVencido(f"{med.codigo} esta vencido y no se puede vender.")
-                if med.stock < linea.cantidad:                          # R1
+                if med.stock < linea.cantidad:                          # R2
                     raise StockInsuficiente(
                         f"{med.codigo}: stock {med.stock}, se pidieron {linea.cantidad}.")
-                if med.requiere_receta and not numero_receta:
-                    raise RecetaRequerida(f"{med.codigo} exige receta: falta numero_receta.")
                 if med.requiere_receta and linea.cantidad > MAX_UNIDADES_LINEA_CON_RECETA:  # R3
                     raise LimiteRecetaExcedido(
                         f"{med.codigo} exige receta: maximo {MAX_UNIDADES_LINEA_CON_RECETA} "

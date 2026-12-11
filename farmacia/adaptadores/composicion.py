@@ -90,3 +90,6 @@ def cambiar_estado_venta():
 def eliminar_venta():
     _, _, meds, ventas, detalles = _repos()
     return v.EliminarVenta(ventas, detalles, meds, UnidadDeTrabajoDjango())
+
+def reporte_medicamentos_por_vencer(dias=30, hoy=None):
+    return m.ReporteMedicamentosPorVencer(_repos()[2]).ejecutar(dias, hoy)

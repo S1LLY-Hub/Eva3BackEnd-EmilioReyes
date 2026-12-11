@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from farmacia.adaptadores import composicion as co
 from farmacia.adaptadores.permisos import PermisoPorModelo
+from farmacia.adaptadores.paginacion import filtrar_paginar
 from farmacia.adaptadores.serializers import (
     DetalleVentaSalidaSerializer, EstadoSerializer, VentaEntradaSerializer, VentaSalidaSerializer,
 )
@@ -25,7 +26,9 @@ class VentasLista(APIView):
     modelo_permiso = VentaModel._meta.model_name
 
     def get(self, request):
-        return Response(VentaSalidaSerializer(co.listar_ventas().ejecutar(), many=True).data)
+        return filtrar_paginar(request, co.listar_ventas().ejecutar(),
+                               ("estado", "numero_receta", "id_venta"),
+                               {"estado": "estado"}, VentaSalidaSerializer)
 
     def post(self, request):
         s = VentaEntradaSerializer(data=request.data)
@@ -61,7 +64,7 @@ class VentaCambiarEstado(APIView):
         # pagada -> anulada: solo quien puede borrar ventas (Administrador). Vendedor = 403.
         if nuevo == EstadoVenta.ANULADA.value:
             actual = co.obtener_venta().ejecutar(pk).venta.estado
-            if actual is EstadoVenta.PAGADA and not request.user.has_perm("farmacia.delete_venta"):
+            if actual is EstadoVenta.PAGADA and not request.user.has_perm(f"farmacia.delete_{VentaModel._meta.model_name}"):
                 raise PermissionDenied("Solo el Administrador puede anular una venta pagada.")
         resultado = co.cambiar_estado_venta().ejecutar(pk, nuevo)
         return Response(_venta_con_detalle(resultado))

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import auth, crud, ventas
+from .views import auth, crud, reportes, ventas
 
 urlpatterns = [
     # autenticacion
@@ -15,6 +15,7 @@ urlpatterns = [
     path("clientes/<int:pk>/", crud.ClienteDetalle.as_view()),
     path("medicamentos/", crud.MedicamentosLista.as_view()),
     path("medicamentos/<int:pk>/", crud.MedicamentoDetalle.as_view()),
+    path("reportes/medicamentos-por-vencer/", reportes.MedicamentosPorVencerView.as_view()),
     # ventas (entidad principal)
     path("ventas/", ventas.VentasLista.as_view()),
     path("ventas/<int:pk>/", ventas.VentaDetalle.as_view()),

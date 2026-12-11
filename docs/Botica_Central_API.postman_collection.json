@@ -1,0 +1,2456 @@
+{
+  "info": {
+    "_postman_id": "botica-central-api-s5-2026",
+    "name": "Botica Central - API REST Semana 5 (correcciones)",
+    "description": "Suite de pruebas de Semana 5 para G07. Configurar base_url, cors_origin, admin_password y vendedor_password. Ejecutar carpetas en orden. Los IDs se capturan desde las respuestas de creación. Incluye Admin/Vendedor, errores JSON, CSRF, CORS, CRUD, PATCH, filtros, paginación, detalle anidado, reglas R1-R3, reporte y stock. No contiene credenciales reales ni fija IDs de registros.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "cors_origin",
+      "value": "http://localhost:5173",
+      "type": "string"
+    },
+    {
+      "key": "admin_username",
+      "value": "admin_farmacia",
+      "type": "string"
+    },
+    {
+      "key": "admin_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vendedor_username",
+      "value": "vendedor1",
+      "type": "string"
+    },
+    {
+      "key": "vendedor_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "csrf_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "suffix",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lab_nombre",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rut_cliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email_cliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fecha_futura",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_laboratorio",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_cliente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_medicamento",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_medicamento_receta",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_medicamento_vencido",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_medicamento_descartable",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_venta_pagada",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_venta_pendiente",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stock_antes_venta_pagada",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stock_antes_intento_vendedor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stock_antes_anulacion_admin",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - CORS, CSRF y autenticación inicial",
+      "description": "Ejecutar en orden al iniciar una ejecución limpia. Si quedó una cookie de una ejecución anterior, limpiar auth_token en el cookie jar de Postman.",
+      "item": [
+        {
+          "name": "Preflight CORS desde Vite",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{cors_origin}}"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "authorization,content-type,x-csrftoken"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"CORS permite el origen configurado\", function () { pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(pm.collectionVariables.get(\"cors_origin\")); });",
+                  "pm.test(\"CORS permite credenciales\", function () { pm.expect((pm.response.headers.get(\"Access-Control-Allow-Credentials\") || \"\").toLowerCase()).to.eql(\"true\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Obtener CSRF",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/csrf/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const token = pm.cookies.get(\"csrftoken\"); if (token) pm.collectionVariables.set(\"csrf_token\", token);",
+                  "pm.test(\"Cookie CSRF recibida\", function () { pm.expect(pm.cookies.get(\"csrftoken\")).to.be.ok; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login rechazado sin X-CSRFToken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login/",
+            "description": "Prueba negativa: omite completamente X-CSRFToken. La cookie CSRF sí se obtiene en la solicitud anterior.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"usuario\",\n  \"password\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quién soy sin autenticar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/me/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar medicamentos sin autenticar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con credenciales inválidas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login/",
+            "description": "Debe responder 401 con error y detalle en JSON.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"usuario_inexistente_postman\",\n  \"password\": \"incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Administrador",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login/",
+            "description": "Completar admin_password en las variables de la colección. El cookie jar conserva auth_token HttpOnly.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Login devuelve usuario\", function () { const d = pm.response.json(); pm.expect(d.username).to.eql(pm.collectionVariables.get(\"admin_username\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quién soy - Administrador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/me/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Rol Administrador\", function () { pm.expect(pm.response.json().roles).to.include(\"Administrador\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - CRUD y catálogo (Administrador)",
+      "description": "Ejecutar con admin_farmacia. Los IDs se capturan automáticamente al crear los registros; no usar IDs fijos.",
+      "item": [
+        {
+          "name": "Crear laboratorio de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{lab_nombre}}\",\n  \"pais\": \"Chile\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = Date.now().toString(); pm.collectionVariables.set(\"suffix\", s); pm.collectionVariables.set(\"lab_nombre\", \"Lab QA \" + s);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json(); pm.collectionVariables.set(\"id_laboratorio\", d.id_laboratorio);",
+                  "pm.test(\"Laboratorio creado con ID\", function () { pm.expect(d.id_laboratorio).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar laboratorios con paginación",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/?search=Lab%20QA&page=1&page_size=10",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const d = pm.response.json(); pm.test(\"Estructura paginada\", function () { pm.expect(d).to.have.property(\"count\"); pm.expect(d).to.have.property(\"results\"); pm.expect(d.page_size).to.eql(10); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar laboratorio por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/{{id_laboratorio}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Coincide el ID creado\", function () { pm.expect(pm.response.json().id_laboratorio).to.eql(Number(pm.collectionVariables.get(\"id_laboratorio\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar laboratorio PUT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/{{id_laboratorio}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{lab_nombre}}\",\n  \"pais\": \"Argentina\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"PUT actualiza país\", function () { pm.expect(pm.response.json().pais).to.eql(\"Argentina\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar laboratorio PATCH",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/{{id_laboratorio}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pais\": \"Chile\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"PATCH actualiza país\", function () { pm.expect(pm.response.json().pais).to.eql(\"Chile\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cliente de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rut\": \"{{rut_cliente}}\",\n  \"nombre\": \"Cliente QA {{suffix}}\",\n  \"email\": \"{{email_cliente}}\",\n  \"telefono\": \"912345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = String(10000000 + Math.floor(Math.random() * 89999999)); pm.collectionVariables.set(\"rut_cliente\", n + \"-5\"); pm.collectionVariables.set(\"email_cliente\", \"cliente\" + pm.collectionVariables.get(\"suffix\") + \"@example.cl\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json(); pm.collectionVariables.set(\"id_cliente\", d.id_cliente);",
+                  "pm.test(\"Cliente creado y RUT presente\", function () { pm.expect(d.id_cliente).to.be.a(\"number\"); pm.expect(d.rut).to.match(/^[0-9]{7,8}-[0-9Kk]$/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar clientes con búsqueda",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/?search=Cliente%20QA&page=1&page_size=10",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Respuesta paginada\", function () { pm.expect(pm.response.json().results).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar cliente por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/{{id_cliente}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Cliente consultado\", function () { pm.expect(pm.response.json().id_cliente).to.eql(Number(pm.collectionVariables.get(\"id_cliente\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar cliente PUT",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/{{id_cliente}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rut\": \"{{rut_cliente}}\",\n  \"nombre\": \"Cliente QA actualizado\",\n  \"email\": \"{{email_cliente}}\",\n  \"telefono\": \"912345678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar cliente PATCH",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/{{id_cliente}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cliente QA Matías\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"PATCH conserva RUT y cambia nombre\", function () { pm.expect(pm.response.json().nombre).to.eql(\"Cliente QA Matías\"); pm.expect(pm.response.json().rut).to.eql(pm.collectionVariables.get(\"rut_cliente\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear medicamento sin receta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_laboratorio\": \"{{id_laboratorio}}\",\n  \"codigo\": \"QA-LIB-{{suffix}}\",\n  \"nombre\": \"Paracetamol QA {{suffix}}\",\n  \"descripcion\": \"Medicamento para pruebas\",\n  \"precio\": \"1000.00\",\n  \"stock\": 20,\n  \"requiere_receta\": false,\n  \"fecha_vencimiento\": \"{{fecha_futura}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(); d.setFullYear(d.getFullYear() + 2); pm.collectionVariables.set(\"fecha_futura\", d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json(); pm.collectionVariables.set(\"id_medicamento\", d.id_medicamento); pm.collectionVariables.set(\"medicamento_nombre\", d.nombre);",
+                  "pm.test(\"Incluye laboratorio relacionado\", function () { pm.expect(d.laboratorio).to.be.an(\"object\"); pm.expect(d.laboratorio.nombre).to.eql(pm.collectionVariables.get(\"lab_nombre\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar medicamento por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Incluye laboratorio\", function () { pm.expect(pm.response.json().laboratorio.nombre).to.eql(pm.collectionVariables.get(\"lab_nombre\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar medicamento PATCH",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Paracetamol QA actualizado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"PATCH modifica nombre\", function () { pm.expect(pm.response.json().nombre).to.eql(\"Paracetamol QA actualizado\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear medicamento con receta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_laboratorio\": \"{{id_laboratorio}}\",\n  \"codigo\": \"QA-REC-{{suffix}}\",\n  \"nombre\": \"Antibiótico QA {{suffix}}\",\n  \"descripcion\": \"Medicamento que exige receta\",\n  \"precio\": \"2500.00\",\n  \"stock\": 20,\n  \"requiere_receta\": true,\n  \"fecha_vencimiento\": \"{{fecha_futura}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json(); pm.collectionVariables.set(\"id_medicamento_receta\", d.id_medicamento);",
+                  "pm.test(\"Medicamento marcado con receta\", function () { pm.expect(d.requiere_receta).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear medicamento vencido para probar R2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": "El caso de uso permite registrar la fecha vencida para probar que la venta sea rechazada por R2.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_laboratorio\": \"{{id_laboratorio}}\",\n  \"codigo\": \"QA-VEN-{{suffix}}\",\n  \"nombre\": \"Medicamento vencido QA {{suffix}}\",\n  \"descripcion\": \"Solo para probar rechazo de venta\",\n  \"precio\": \"500.00\",\n  \"stock\": 10,\n  \"requiere_receta\": false,\n  \"fecha_vencimiento\": \"2020-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"id_medicamento_vencido\", pm.response.json().id_medicamento);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buscar y filtrar medicamentos por receta y laboratorio",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/?search=QA&requiere_receta=true&id_laboratorio={{id_laboratorio}}&page=1&page_size=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Filtros y paginación\", function () { const d = pm.response.json(); pm.expect(d.results).to.be.an(\"array\"); pm.expect(d.page_size).to.eql(5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Parámetro page_size inválido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/?page=1&page_size=abc",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET de medicamento inexistente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/999999999/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear medicamento descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_laboratorio\": \"{{id_laboratorio}}\",\n  \"codigo\": \"QA-DEL-{{suffix}}\",\n  \"nombre\": \"Medicamento descartable QA\",\n  \"descripcion\": \"Se eliminará en la siguiente solicitud\",\n  \"precio\": \"100.00\",\n  \"stock\": 1,\n  \"requiere_receta\": false,\n  \"fecha_vencimiento\": \"{{fecha_futura}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"id_medicamento_descartable\", pm.response.json().id_medicamento);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar medicamento sin ventas",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento_descartable}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Ventas, reglas R1-R3 y reporte (Administrador)",
+      "description": "Ejecutar después del CRUD. R1=receta, R2=vencimiento/stock, R3=límite de dos unidades. El flujo crea una venta pagada y otra pendiente con IDs dinámicos.",
+      "item": [
+        {
+          "name": "Consultar stock antes de venta pagada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set(\"stock_antes_venta_pagada\", pm.response.json().stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear venta pendiente con detalle anidado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento}}\",\n      \"cantidad\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json(); pm.collectionVariables.set(\"id_venta_pagada\", d.id_venta);",
+                  "pm.test(\"Respuesta contiene detalle y nombres relacionados\", function () { pm.expect(d.cliente.nombre).to.be.a(\"string\"); pm.expect(d.detalles).to.be.an(\"array\").that.is.not.empty; pm.expect(d.detalles[0].medicamento.nombre).to.be.a(\"string\"); });",
+                  "pm.test(\"Venta inicia pendiente\", function () { pm.expect(d.estado).to.eql(\"pendiente\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar venta y detalle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Detalle anidado en consulta\", function () { const d = pm.response.json(); pm.expect(d.cliente).to.have.property(\"nombre\"); pm.expect(d.detalles[0].medicamento).to.have.property(\"nombre\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagar venta (Administrador)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/estado/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"pagada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Estado pagada\", function () { pm.expect(pm.response.json().estado).to.eql(\"pagada\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE de venta pagada: borrado protegido",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/",
+            "description": "El caso de uso no permite borrar una venta pagada; debe responder 409."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R1 - Rechazar venta sin número de receta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "Medicamento con requiere_receta=true y sin numero_receta: HTTP 409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento_receta}}\",\n      \"cantidad\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R2 - Rechazar medicamento vencido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento_vencido}}\",\n      \"cantidad\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R2 - Rechazar stock insuficiente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento}}\",\n      \"cantidad\": 999999\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R3 - Rechazar más de dos unidades con receta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"numero_receta\": \"REC-QA-001\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento_receta}}\",\n      \"cantidad\": 3\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "R3 - Contar líneas repetidas del mismo medicamento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"numero_receta\": \"REC-QA-002\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento_receta}}\",\n      \"cantidad\": 1\n    },\n    {\n      \"id_medicamento\": \"{{id_medicamento_receta}}\",\n      \"cantidad\": 2\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filtrar ventas por estado y paginar",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/?estado=pagada&page=1&page_size=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Listado de ventas paginado\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"count\"); pm.expect(d.results).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear venta pendiente para probar DELETE permitido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_cliente\": \"{{id_cliente}}\",\n  \"detalles\": [\n    {\n      \"id_medicamento\": \"{{id_medicamento}}\",\n      \"cantidad\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"id_venta_pendiente\", pm.response.json().id_venta);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE de venta pendiente permitido",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pendiente}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar venta pendiente eliminada",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pendiente}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte medicamentos por vencer: 30 días",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/reportes/medicamentos-por-vencer/?dias=30",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Estructura de reporte\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"dias\"); pm.expect(d).to.have.property(\"total\"); pm.expect(d).to.have.property(\"stock_total\"); pm.expect(d.medicamentos).to.be.an(\"array\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte con días negativos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/reportes/medicamentos-por-vencer/?dias=-1",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte con días no numéricos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/reportes/medicamentos-por-vencer/?dias=abc",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrado protegido: laboratorio con medicamentos",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/laboratorios/{{id_laboratorio}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrado protegido: cliente con ventas",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/clientes/{{id_cliente}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Borrado protegido: medicamento con ventas",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Permisos del Vendedor",
+      "description": "Ejecutar tras completar las carpetas 00, 01 y 02. Usa vendedor1 y verifica 403 sin modificar stock.",
+      "item": [
+        {
+          "name": "Login Vendedor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login/",
+            "description": "Completar vendedor_password. Este login reemplaza la cookie/token de Administrador.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{vendedor_username}}\",\n  \"password\": \"{{vendedor_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Login como Vendedor\", function () { pm.expect(pm.response.json().roles).to.include(\"Vendedor\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quién soy - Vendedor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/me/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Confirma rol Vendedor\", function () { pm.expect(pm.response.json().roles).to.include(\"Vendedor\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendedor puede consultar medicamentos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/?page=1&page_size=5",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendedor no puede editar catálogo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"No debe cambiar\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendedor no puede borrar medicamento",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock antes del intento de anulación",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set(\"stock_antes_intento_vendedor\", pm.response.json().stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendedor intenta anular venta pagada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/estado/",
+            "description": "Debe ser 403; el caso de uso no debe ejecutarse y el stock no debe cambiar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"anulada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock después del intento de Vendedor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"La denegación no modificó el stock\", function () { pm.expect(pm.response.json().stock).to.eql(Number(pm.collectionVariables.get(\"stock_antes_intento_vendedor\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendedor intenta eliminar venta pagada",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Anulación de venta pagada por Administrador",
+      "description": "Ejecutar después de la carpeta 03. Esperado: Administrador 200 y stock repuesto (+1).",
+      "item": [
+        {
+          "name": "Login Administrador para anulación final",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/login/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Se inició sesión como Administrador\", function () { pm.expect(pm.response.json().roles).to.include(\"Administrador\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock antes de anulación del Administrador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.collectionVariables.set(\"stock_antes_anulacion_admin\", pm.response.json().stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Administrador anula venta pagada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/ventas/{{id_venta_pagada}}/estado/",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"anulada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Administrador obtiene estado anulada\", function () { pm.expect(pm.response.json().estado).to.eql(\"anulada\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar reposición de stock por Administrador",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/medicamentos/{{id_medicamento}}/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Anulación repone una unidad al stock\", function () { const antes = Number(pm.collectionVariables.get(\"stock_antes_anulacion_admin\")); pm.expect(pm.response.json().stock).to.eql(antes + 1); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Cierre de sesión",
+      "description": "Dejar al final para no cerrar la sesión antes de terminar las pruebas protegidas.",
+      "item": [
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRFToken",
+                "value": "{{csrf_token}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/logout/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Logout confirma cierre\", function () { pm.expect(pm.response.json().detalle).to.include(\"cerrada\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quién soy después de logout",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/auth/me/",
+            "description": ""
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "pm.test(\"Respuesta JSON\", function () { pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"application/json\"); });",
+                  "pm.test(\"Formato de error uniforme\", function () { const d = pm.response.json(); pm.expect(d).to.have.property(\"error\"); pm.expect(d).to.have.property(\"detalle\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

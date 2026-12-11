@@ -1,18 +1,21 @@
+"""Vistas base REST: listas paginadas y detalle con PUT/PATCH/DELETE."""
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
 from farmacia.adaptadores.permisos import PermisoPorModelo
+from farmacia.adaptadores.paginacion import filtrar_paginar
 
 
 class ListaCrearBase(APIView):
-    """GET lista, POST crea. Las subclases definen: serializer_class, modelo_permiso, listar(), crear()."""
     permission_classes = [PermisoPorModelo]
     serializer_class = None
     modelo_permiso = None
+    campos_busqueda = ()
+    filtros = {}
 
     def get(self, request):
-        return Response(self.serializer_class(self.listar(), many=True).data)
+        return filtrar_paginar(request, self.listar(), self.campos_busqueda,
+                               self.filtros, self.serializer_class)
 
     def post(self, request):
         s = self.serializer_class(data=request.data)
@@ -22,7 +25,6 @@ class ListaCrearBase(APIView):
 
 
 class DetalleBase(APIView):
-    """GET uno, PUT actualiza, DELETE borra. Subclases: obtener(), actualizar(), eliminar()."""
     permission_classes = [PermisoPorModelo]
     serializer_class = None
     modelo_permiso = None
@@ -32,6 +34,14 @@ class DetalleBase(APIView):
 
     def put(self, request, pk):
         s = self.serializer_class(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(self.serializer_class(self.actualizar(pk, s.validated_data)).data)
+
+    def patch(self, request, pk):
+        actual = self.serializer_class(self.obtener(pk)).data
+        actual.pop("laboratorio", None)
+        actual.update(request.data)
+        s = self.serializer_class(data=actual)
         s.is_valid(raise_exception=True)
         return Response(self.serializer_class(self.actualizar(pk, s.validated_data)).data)
 
