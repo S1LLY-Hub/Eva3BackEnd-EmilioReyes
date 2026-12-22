@@ -43,6 +43,17 @@ python manage.py runserver
 python -m unittest farmacia.tests farmacia.test_ventas farmacia.test_reportes -v
 python manage.py test farmacia.test_api_permisos -v 2
 ```
+## Montar frontend 
+
+cd frontend
+npm install
+npm run dev
+VITE ready
+
+Local: http://localhost:5173/
+
+
+
 
 La API ofrece las rutas documentadas en la sección 7. La URL base `/api/` no tiene índice,
 por lo que responderá 404; eso no significa que las rutas individuales estén caídas.
@@ -117,3 +128,5 @@ Los errores se devuelven como JSON con `error` y `detalle`; los errores de valid
 Importar `docs/Botica_Central_API.postman_collection.json`. La colección organiza las solicitudes por flujo: CORS/CSRF y acceso sin autenticar, CRUD y ventas como Administrador, pruebas del Vendedor, anulación administrativa y logout. Configurar `base_url`, `cors_origin` (igual al origen en `CORS_ALLOWED_ORIGINS`), `admin_password` y `vendedor_password` (además de los nombres de usuario si cambiaron). Ejecutar en orden y mantener habilitado el cookie jar de Postman para la cookie HttpOnly; la colección comprueba respuestas JSON, códigos HTTP, detalle anidado y stock antes/después de los permisos.
 
 La colección contiene pruebas preparadas, pero sus resultados reales dependen de ejecutar las solicitudes contra la base FreeSQL del equipo. No se afirma que Postman se haya ejecutado desde este ZIP.
+
+
